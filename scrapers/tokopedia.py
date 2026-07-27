@@ -35,6 +35,7 @@ class TokopediaScraper(BaseScraper):
                     "--disable-setuid-sandbox",
                     "--disable-blink-features=AutomationControlled",
                     "--disable-dev-shm-usage",
+	            "--disable-http2",
                 ]
             )
         return self._browser
