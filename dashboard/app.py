@@ -78,18 +78,15 @@ def add_product():
         if not url:
             return jsonify({"error": "URL is required"}), 400
 
-        # Auto-detect marketplace
         try:
             marketplace = detect_marketplace(url)
         except ValueError as e:
             return jsonify({"error": str(e)}), 400
 
-        # Check duplicate
         existing = db.query(Product).filter(Product.url == url).first()
         if existing:
             return jsonify({"error": "Product URL already tracked"}), 409
 
-        # Quick scrape to get initial data
         scraper = get_scraper(marketplace)
         product_data = scraper.scrape(url)
 
@@ -174,12 +171,11 @@ def price_history(product_id: int):
 
 
 # ─────────────────────────────────────────────
-# Compare API — multiple marketplaces
+# Compare API
 # ─────────────────────────────────────────────
 
 @app.route("/api/compare")
 def compare_products():
-    """Compare same product across marketplaces."""
     db = get_db()
     try:
         product_ids = [int(x) for x in request.args.getlist("ids")]
@@ -223,20 +219,15 @@ def dashboard_stats():
         total_products = db.query(Product).filter(Product.is_active == True).count()
         total_records = db.query(PriceHistory).count()
 
-        # Products per marketplace
         by_marketplace = db.query(
             Product.marketplace, func.count(Product.id)
         ).filter(Product.is_active == True).group_by(Product.marketplace).all()
 
-        # Last scrape jobs
         recent_jobs = db.query(ScrapeJob)\
             .order_by(ScrapeJob.started_at.desc())\
             .limit(5).all()
 
-        # Products with biggest price drops today
-        today = datetime.utcnow() - timedelta(hours=24)
         biggest_drops = []
-
         products = db.query(Product).filter(Product.is_active == True).limit(50).all()
         for p in products:
             prices = db.query(PriceHistory.price, PriceHistory.scraped_at)\
@@ -277,7 +268,7 @@ def dashboard_stats():
 
 
 # ─────────────────────────────────────────────
-# Export API
+# Export API — FIXED: absolute path
 # ─────────────────────────────────────────────
 
 @app.route("/api/export/excel")
@@ -289,30 +280,45 @@ def export_excel():
     if not filepath:
         return jsonify({"error": "No data to export"}), 404
 
+    abs_path = os.path.abspath(filepath)
     return send_file(
-        filepath,
+        abs_path,
         as_attachment=True,
-        download_name=os.path.basename(filepath),
+        download_name=os.path.basename(abs_path),
         mimetype="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
     )
 
 
 # ─────────────────────────────────────────────
-# Manual Scrape Trigger
+# Manual Scrape Trigger — FIXED: Redis error handling
 # ─────────────────────────────────────────────
 
 @app.route("/api/scrape/<int:product_id>", methods=["POST"])
 def trigger_scrape(product_id: int):
-    from scheduler.tasks import scrape_product
-    task = scrape_product.delay(product_id)
-    return jsonify({"task_id": task.id, "status": "queued"})
+    try:
+        from scheduler.tasks import scrape_product
+        task = scrape_product.delay(product_id)
+        return jsonify({"task_id": task.id, "status": "queued"})
+    except Exception as e:
+        return jsonify({
+            "status": "Redis not running",
+            "message": "Install Redis to enable live scraping",
+            "error": str(e)
+        }), 503
 
 
 @app.route("/api/scrape/all", methods=["POST"])
 def trigger_scrape_all():
-    from scheduler.tasks import scrape_all_active_products
-    task = scrape_all_active_products.delay()
-    return jsonify({"task_id": task.id, "status": "queued"})
+    try:
+        from scheduler.tasks import scrape_all_active_products
+        task = scrape_all_active_products.delay()
+        return jsonify({"task_id": task.id, "status": "queued"})
+    except Exception as e:
+        return jsonify({
+            "status": "Redis not running",
+            "message": "Install Redis to enable live scraping",
+            "error": str(e)
+        }), 503
 
 
 if __name__ == "__main__":
