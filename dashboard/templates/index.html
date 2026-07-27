@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Marketplace Price Monitor</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0f1117;
+    --surface: #181c25;
+    --surface2: #1e2330;
+    --border: rgba(255,255,255,0.07);
+    --text: #e8eaf0;
+    --muted: #8b90a0;
+    --accent: #3b82f6;
+    --accent-glow: rgba(59,130,246,0.15);
+    --green: #10b981;
+    --red: #ef4444;
+    --amber: #f59e0b;
+    --toko: #00aa5b;
+    --shopee: #ee4d2d;
+    --amazon: #ff9900;
+    --radius: 10px;
+  }
+
+  body { background: var(--bg); color: var(--text); font-family: "Inter", sans-serif; font-size: 14px; min-height: 100vh; }
+
+  /* Sidebar */
+  .layout { display: flex; min-height: 100vh; }
+  .sidebar { width: 220px; background: var(--surface); border-right: 1px solid var(--border); padding: 1.5rem 1rem; display: flex; flex-direction: column; gap: 0.5rem; flex-shrink: 0; }
+  .logo { font-weight: 700; font-size: 15px; color: var(--text); padding: 0.5rem 0.75rem; margin-bottom: 1rem; display: flex; align-items: center; gap: 8px; }
+  .logo span { color: var(--accent); }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 0.6rem 0.75rem; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 500; transition: all 0.15s; font-size: 13px; }
+  .nav-item:hover, .nav-item.active { background: var(--accent-glow); color: var(--accent); }
+  .nav-item svg { width: 16px; height: 16px; flex-shrink: 0; }
+  .nav-section { font-size: 10px; font-weight: 600; letter-spacing: 0.1em; color: var(--muted); padding: 0.75rem 0.75rem 0.25rem; text-transform: uppercase; margin-top: 0.5rem; }
+
+  /* Main content */
+  .main { flex: 1; overflow: auto; }
+  .topbar { display: flex; align-items: center; justify-content: space-between; padding: 1rem 1.5rem; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .topbar h1 { font-size: 16px; font-weight: 600; }
+  .topbar-actions { display: flex; gap: 8px; }
+
+  .content { padding: 1.5rem; display: flex; flex-direction: column; gap: 1.5rem; }
+
+  /* Cards */
+  .stat-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
+  .stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 1.25rem; }
+  .stat-label { font-size: 11px; color: var(--muted); font-weight: 500; letter-spacing: 0.05em; text-transform: uppercase; margin-bottom: 0.5rem; }
+  .stat-value { font-size: 28px; font-weight: 700; line-height: 1; }
+  .stat-sub { font-size: 12px; color: var(--muted); margin-top: 6px; }
+
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+  .card-header { padding: 1rem 1.25rem; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-weight: 600; font-size: 14px; }
+  .card-body { padding: 1.25rem; }
+
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; }
+
+  /* Buttons */
+  .btn { display: inline-flex; align-items: center; gap: 6px; padding: 0.45rem 1rem; border-radius: 7px; font-size: 13px; font-weight: 500; cursor: pointer; transition: all 0.15s; border: none; font-family: inherit; }
+  .btn-primary { background: var(--accent); color: white; }
+  .btn-primary:hover { background: #2563eb; }
+  .btn-ghost { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+  .btn-ghost:hover { color: var(--text); border-color: rgba(255,255,255,0.15); }
+  .btn-sm { padding: 0.3rem 0.7rem; font-size: 12px; }
+  .btn-green { background: var(--green); color: white; }
+  .btn-green:hover { background: #059669; }
+
+  /* Table */
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 11px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; padding: 0.6rem 1rem; border-bottom: 1px solid var(--border); }
+  td { padding: 0.75rem 1rem; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tr:hover td { background: rgba(255,255,255,0.02); }
+
+  /* Badges */
+  .badge { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; }
+  .badge-toko { background: rgba(0,170,91,0.15); color: var(--toko); }
+  .badge-shopee { background: rgba(238,77,45,0.15); color: var(--shopee); }
+  .badge-amazon { background: rgba(255,153,0,0.15); color: var(--amazon); }
+  .badge-success { background: rgba(16,185,129,0.15); color: var(--green); }
+  .badge-error { background: rgba(239,68,68,0.15); color: var(--red); }
+  .badge-running { background: rgba(59,130,246,0.15); color: var(--accent); }
+
+  /* Price */
+  .price { font-family: "JetBrains Mono", monospace; font-weight: 500; font-size: 13px; }
+  .price-drop { color: var(--green); }
+  .price-up { color: var(--red); }
+
+  /* Input */
+  input[type="text"], input[type="url"], select {
+    background: var(--surface2); border: 1px solid var(--border); color: var(--text);
+    padding: 0.5rem 0.75rem; border-radius: 7px; font-size: 13px; width: 100%;
+    font-family: inherit; outline: none; transition: border-color 0.15s;
+  }
+  input:focus, select:focus { border-color: var(--accent); }
+
+  .form-row { display: flex; gap: 8px; }
+  .form-row input { flex: 1; }
+
+  /* Status dot */
+  .dot { width: 7px; height: 7px; border-radius: 50%; display: inline-block; margin-right: 6px; }
+  .dot-green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+  .dot-red { background: var(--red); }
+  .dot-blue { background: var(--accent); animation: pulse 1.5s infinite; }
+  @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+  /* Alert */
+  .alert-box { background: rgba(59,130,246,0.08); border: 1px solid rgba(59,130,246,0.2); border-radius: var(--radius); padding: 0.75rem 1rem; font-size: 13px; color: var(--accent); margin-bottom: 1rem; }
+
+  /* Toast */
+  .toast-container { position: fixed; bottom: 1.5rem; right: 1.5rem; display: flex; flex-direction: column; gap: 8px; z-index: 1000; }
+  .toast { background: var(--surface2); border: 1px solid var(--border); padding: 0.75rem 1rem; border-radius: 8px; font-size: 13px; max-width: 320px; animation: slide-in 0.2s ease; box-shadow: 0 4px 20px rgba(0,0,0,0.4); }
+  .toast.success { border-left: 3px solid var(--green); }
+  .toast.error { border-left: 3px solid var(--red); }
+  @keyframes slide-in { from { transform: translateX(20px); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+  .empty-state { text-align: center; padding: 3rem; color: var(--muted); }
+  .empty-state p { margin-top: 0.5rem; font-size: 13px; }
+
+  .chart-container { height: 200px; position: relative; }
+  .mkt-pill { display: inline-flex; gap: 6px; }
+
+  .product-img { width: 40px; height: 40px; border-radius: 6px; object-fit: cover; background: var(--surface2); border: 1px solid var(--border); }
+  .product-cell { display: flex; align-items: center; gap: 10px; }
+  .product-name { font-weight: 500; max-width: 220px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .product-sub { font-size: 11px; color: var(--muted); margin-top: 1px; }
+
+  .page { display: none; }
+  .page.active { display: block; }
+
+  @media (max-width: 1200px) { .stat-grid { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 768px) { .sidebar { display: none; } .grid-2 { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<div class="layout">
+
+  <!-- Sidebar -->
+  <aside class="sidebar">
+    <div class="logo">
+      <svg viewBox="0 0 20 20" fill="none" xmlns="http://www.w3.org/2000/svg" width="20" height="20">
+        <path d="M3 10L10 3L17 10V17H13V13H7V17H3V10Z" fill="#3b82f6"/>
+      </svg>
+      Price<span>Monitor</span>
+    </div>
+
+    <div class="nav-section">Main</div>
+    <div class="nav-item active" onclick="showPage('dashboard')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/></svg>
+      Dashboard
+    </div>
+    <div class="nav-item" onclick="showPage('products')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 7H4a2 2 0 00-2 2v6a2 2 0 002 2h16a2 2 0 002-2V9a2 2 0 00-2-2z"/><path d="M16 21V5a2 2 0 00-2-2h-4a2 2 0 00-2 2v16"/></svg>
+      Products
+    </div>
+    <div class="nav-item" onclick="showPage('compare')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 20V10M12 20V4M6 20v-6"/></svg>
+      Compare
+    </div>
+
+    <div class="nav-section">Reports</div>
+    <div class="nav-item" onclick="exportExcel()">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/></svg>
+      Export Excel
+    </div>
+
+    <div class="nav-section">System</div>
+    <div class="nav-item" onclick="showPage('jobs')">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 1v4M12 19v4M4.22 4.22l2.83 2.83M16.95 16.95l2.83 2.83M1 12h4M19 12h4M4.22 19.78l2.83-2.83M16.95 7.05l2.83-2.83"/></svg>
+      Scrape Jobs
+    </div>
+  </aside>
+
+  <!-- Main -->
+  <div class="main">
+    <div class="topbar">
+      <h1 id="page-title">Dashboard</h1>
+      <div class="topbar-actions">
+        <button class="btn btn-ghost btn-sm" onclick="triggerScrapeAll()">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 11-2.12-9.36L23 10"/></svg>
+          Scrape Now
+        </button>
+        <button class="btn btn-primary btn-sm" onclick="openAddProduct()">+ Add Product</button>
+      </div>
+    </div>
+
+    <div class="content">
+
+      <!-- DASHBOARD PAGE -->
+      <div id="page-dashboard" class="page active">
+        <div class="stat-grid" id="stat-grid">
+          <div class="stat-card"><div class="stat-label">Total Products</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub">being monitored</div></div>
+          <div class="stat-card"><div class="stat-label">Price Records</div><div class="stat-value" id="stat-records">—</div><div class="stat-sub">data points collected</div></div>
+          <div class="stat-card"><div class="stat-label">Tokopedia</div><div class="stat-value" id="stat-toko" style="color:var(--toko)">—</div><div class="stat-sub">products</div></div>
+          <div class="stat-card"><div class="stat-label">Shopee</div><div class="stat-value" id="stat-shopee" style="color:var(--shopee)">—</div><div class="stat-sub">products</div></div>
+        </div>
+
+        <div class="grid-2">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Biggest Price Drops Today</span>
+              <span class="badge badge-success">24h</span>
+            </div>
+            <div id="price-drops-table">
+              <div class="empty-state"><p>Loading...</p></div>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">Recent Scrape Jobs</span>
+            </div>
+            <div id="jobs-recent-table">
+              <div class="empty-state"><p>Loading...</p></div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRODUCTS PAGE -->
+      <div id="page-products" class="page">
+        <div class="card" style="margin-bottom:1rem">
+          <div class="card-body">
+            <div class="form-row">
+              <input type="url" id="add-url" placeholder="Paste Tokopedia / Shopee / Amazon product URL..." />
+              <button class="btn btn-primary" onclick="addProduct()">Add & Track</button>
+              <select id="filter-mkt" onchange="loadProducts()" style="width:140px">
+                <option value="">All Marketplaces</option>
+                <option value="tokopedia">Tokopedia</option>
+                <option value="shopee">Shopee</option>
+                <option value="amazon">Amazon</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Tracked Products</span>
+            <span id="product-count" class="badge badge-success">0 products</span>
+          </div>
+          <div id="products-table"><div class="empty-state"><p>No products yet. Add one above.</p></div></div>
+        </div>
+      </div>
+
+      <!-- COMPARE PAGE -->
+      <div id="page-compare" class="page">
+        <div class="card" style="margin-bottom:1rem">
+          <div class="card-body">
+            <div class="alert-box">Select products from the Products page to compare prices across marketplaces.</div>
+            <div id="compare-results"><div class="empty-state"><p>No products selected for comparison.</p></div></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- JOBS PAGE -->
+      <div id="page-jobs" class="page">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">All Scrape Jobs</span>
+            <button class="btn btn-ghost btn-sm" onclick="loadJobs()">Refresh</button>
+          </div>
+          <div id="jobs-full-table"><div class="empty-state"><p>Loading...</p></div></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</div>
+
+<!-- Toast container -->
+<div class="toast-container" id="toasts"></div>
+
+<script>
+const API = '';
+
+// ── Page routing ──────────────────────────────
+const pageNames = { dashboard: 'Dashboard', products: 'Products', compare: 'Compare', jobs: 'Scrape Jobs' };
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  document.getElementById('page-title').textContent = pageNames[name] || name;
+  const navItems = document.querySelectorAll('.nav-item');
+  navItems.forEach(n => { if (n.textContent.trim().toLowerCase().startsWith(name.slice(0,4))) n.classList.add('active'); });
+  if (name === 'products') loadProducts();
+  if (name === 'jobs') loadJobs();
+}
+
+// ── Toast ─────────────────────────────────────
+function toast(msg, type = 'success') {
+  const el = document.createElement('div');
+  el.className = `toast ${type}`;
+  el.textContent = msg;
+  document.getElementById('toasts').appendChild(el);
+  setTimeout(() => el.remove(), 4000);
+}
+
+// ── Helpers ───────────────────────────────────
+function formatPrice(price, mkt) {
+  if (!price) return '—';
+  if (mkt === 'amazon') return '$' + price.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+  return 'Rp' + price.toLocaleString('id-ID');
+}
+function badgeMkt(mkt) {
+  const cls = { tokopedia: 'badge-toko', shopee: 'badge-shopee', amazon: 'badge-amazon' };
+  return `<span class="badge ${cls[mkt] || ''}">${mkt}</span>`;
+}
+function relativeTime(iso) {
+  const diff = Date.now() - new Date(iso).getTime();
+  const m = Math.floor(diff/60000);
+  if (m < 1) return 'just now';
+  if (m < 60) return m + 'm ago';
+  const h = Math.floor(m/60);
+  if (h < 24) return h + 'h ago';
+  return Math.floor(h/24) + 'd ago';
+}
+
+// ── Dashboard Stats ───────────────────────────
+async function loadDashboard() {
+  try {
+    const r = await fetch(API + '/api/stats');
+    const d = await r.json();
+
+    document.getElementById('stat-total').textContent = d.total_products;
+    document.getElementById('stat-records').textContent = d.total_records.toLocaleString();
+    document.getElementById('stat-toko').textContent = d.by_marketplace?.tokopedia || 0;
+    document.getElementById('stat-shopee').textContent = d.by_marketplace?.shopee || 0;
+
+    // Price drops table
+    const dropsEl = document.getElementById('price-drops-table');
+    if (!d.biggest_drops?.length) {
+      dropsEl.innerHTML = '<div class="empty-state"><p>No price changes detected yet.</p></div>';
+    } else {
+      dropsEl.innerHTML = `<table>
+        <thead><tr><th>Product</th><th>Marketplace</th><th>Drop</th></tr></thead>
+        <tbody>${d.biggest_drops.map(x => `
+          <tr>
+            <td><a href="${x.url}" target="_blank" style="color:var(--text);text-decoration:none;font-weight:500;font-size:12px;">${x.name}</a></td>
+            <td>${badgeMkt(x.marketplace)}</td>
+            <td><span class="price price-drop">-${x.drop_pct}%</span></td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+    // Jobs table
+    const jobsEl = document.getElementById('jobs-recent-table');
+    if (!d.recent_jobs?.length) {
+      jobsEl.innerHTML = '<div class="empty-state"><p>No jobs yet.</p></div>';
+    } else {
+      const statusBadge = s => {
+        const cls = { success: 'badge-success', failed: 'badge-error', running: 'badge-running' };
+        return `<span class="badge ${cls[s] || ''}">${s}</span>`;
+      };
+      jobsEl.innerHTML = `<table>
+        <thead><tr><th>Marketplace</th><th>Status</th><th>Scraped</th><th>Time</th></tr></thead>
+        <tbody>${d.recent_jobs.map(j => `
+          <tr>
+            <td>${badgeMkt(j.marketplace)}</td>
+            <td>${statusBadge(j.status)}</td>
+            <td>${j.products_scraped}</td>
+            <td style="color:var(--muted);font-size:12px">${relativeTime(j.started_at)}</td>
+          </tr>`).join('')}
+        </tbody></table>`;
+    }
+
+  } catch (e) {
+    console.error(e);
+    toast('Failed to load dashboard data', 'error');
+  }
+}
+
+// ── Products ──────────────────────────────────
+async function loadProducts() {
+  const mkt = document.getElementById('filter-mkt')?.value || '';
+  const url = API + '/api/products' + (mkt ? '?marketplace=' + mkt : '');
+
+  try {
+    const r = await fetch(url);
+    const products = await r.json();
+
+    const el = document.getElementById('products-table');
+    document.getElementById('product-count').textContent = products.length + ' products';
+
+    if (!products.length) {
+      el.innerHTML = '<div class="empty-state"><p>No products yet. Paste a URL above to start tracking.</p></div>';
+      return;
+    }
+
+    el.innerHTML = `<table>
+      <thead><tr><th>Product</th><th>Marketplace</th><th>Current Price</th><th>Discount</th><th>Rating</th><th>Last Update</th><th></th></tr></thead>
+      <tbody>${products.map(p => `
+        <tr>
+          <td>
+            <div class="product-cell">
+              ${p.image_url ? `<img class="product-img" src="${p.image_url}" alt="" onerror="this.style.display='none'">` : ''}
+              <div>
+                <div class="product-name">${p.name || 'Unknown'}</div>
+                <div class="product-sub"><a href="${p.url}" target="_blank" style="color:var(--accent);font-size:11px">View ↗</a></div>
+              </div>
+            </div>
+          </td>
+          <td>${badgeMkt(p.marketplace)}</td>
+          <td><span class="price">${formatPrice(p.current_price, p.marketplace)}</span></td>
+          <td>${p.discount_percentage > 0 ? `<span class="price-drop">-${p.discount_percentage.toFixed(0)}%</span>` : '—'}</td>
+          <td>${p.rating ? '★ ' + p.rating.toFixed(1) : '—'}</td>
+          <td style="color:var(--muted);font-size:12px">${p.last_scraped ? relativeTime(p.last_scraped) : 'Never'}</td>
+          <td>
+            <button class="btn btn-ghost btn-sm" onclick="scrapeProduct(${p.id})">↻</button>
+            <button class="btn btn-ghost btn-sm" style="color:var(--red)" onclick="deleteProduct(${p.id})">✕</button>
+          </td>
+        </tr>`).join('')}
+      </tbody></table>`;
+
+  } catch (e) {
+    toast('Failed to load products', 'error');
+  }
+}
+
+async function addProduct() {
+  const urlInput = document.getElementById('add-url');
+  const url = urlInput.value.trim();
+  if (!url) return toast('Please enter a product URL', 'error');
+
+  toast('Adding product and fetching initial price...');
+  try {
+    const r = await fetch(API + '/api/products', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const d = await r.json();
+    if (!r.ok) throw new Error(d.error || 'Failed');
+
+    urlInput.value = '';
+    toast(`Added: ${d.name || 'Product'}`);
+    if (document.getElementById('page-products').classList.contains('active')) loadProducts();
+    loadDashboard();
+  } catch (e) {
+    toast(e.message, 'error');
+  }
+}
+
+async function deleteProduct(id) {
+  if (!confirm('Stop tracking this product?')) return;
+  await fetch(API + '/api/products/' + id, { method: 'DELETE' });
+  toast('Product removed');
+  loadProducts();
+}
+
+async function scrapeProduct(id) {
+  toast('Scrape queued...');
+  await fetch(API + '/api/scrape/' + id, { method: 'POST' });
+}
+
+async function triggerScrapeAll() {
+  await fetch(API + '/api/scrape/all', { method: 'POST' });
+  toast('Scraping all products...');
+}
+
+function openAddProduct() {
+  showPage('products');
+  document.getElementById('add-url').focus();
+}
+
+// ── Export ────────────────────────────────────
+function exportExcel() {
+  const mkt = document.getElementById('filter-mkt')?.value || '';
+  const url = API + '/api/export/excel' + (mkt ? '?marketplace=' + mkt : '');
+  window.open(url, '_blank');
+  toast('Downloading Excel report...');
+}
+
+// ── Jobs ──────────────────────────────────────
+async function loadJobs() {
+  // reuse stats endpoint for now
+  await loadDashboard();
+  const recent = document.getElementById('jobs-recent-table').innerHTML;
+  document.getElementById('jobs-full-table').innerHTML = recent;
+}
+
+// ── Init ──────────────────────────────────────
+loadDashboard();
+setInterval(loadDashboard, 30000);  // Auto-refresh every 30s
+</script>
+</body>
+</html>

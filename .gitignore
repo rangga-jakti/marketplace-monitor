@@ -1,0 +1,17 @@
+.env
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+exports/*.xlsx
+exports/*.csv
+logs/
+*.log
+test_temp.db
+.DS_Store
+Thumbs.db
