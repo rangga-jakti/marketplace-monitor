@@ -1,6 +1,6 @@
 # 🛒 Marketplace Price Monitor
 
-> Automated price tracking & intelligence system for Tokopedia, Shopee, and Amazon — built for production deployment.
+> Price tracking for Tokopedia, Shopee, and Amazon product pages, with a Flask dashboard, scheduled scraping, alerts, and Excel export.
 
 ![Python](https://img.shields.io/badge/Python-3.11-blue) ![Flask](https://img.shields.io/badge/Flask-3.0-lightgrey) ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-336791) ![Redis](https://img.shields.io/badge/Redis-7-red) ![Docker](https://img.shields.io/badge/Docker-ready-2496ED) ![Playwright](https://img.shields.io/badge/Playwright-async-green)
 
@@ -10,13 +10,13 @@
 |---|---|
 | **Multi-Marketplace** | Tokopedia, Shopee, Amazon with auto-detection |
 | **Smart Scraping** | Playwright (JS sites) + BeautifulSoup (static) |
-| **Anti-Bot** | UA rotation, human delays, proxy support, stealth mode |
+| **Request Hygiene** | User-Agent rotation, human-like delays, optional proxy list for the HTTP client |
 | **Price History** | Full historical tracking with change detection |
-| **Live Dashboard** | Real-time web UI with price charts |
+| **Dashboard** | Web UI with price charts, auto-refresh every 30 seconds |
 | **Scheduler** | Hourly automated scraping via Celery + Redis |
 | **Price Alerts** | Telegram bot + Email notifications on price drops |
-| **Excel Export** | Multi-sheet styled reports with charts |
-| **REST API** | Full JSON API for integration |
+| **Excel Export** | Multi-sheet styled reports (history, summary, analysis) |
+| **REST API** | JSON API for products, history, compare, stats, and export |
 | **Docker** | One-command deployment with docker-compose |
 
 ## Tech Stack
@@ -95,7 +95,7 @@ marketplace-monitor/
 │   └── templates/
 │       └── index.html    # Single-page dashboard UI
 ├── exports/
-│   └── excel_export.py   # Multi-sheet Excel with charts
+│   └── excel_export.py   # Multi-sheet Excel report
 ├── notifications/
 │   └── alerts.py         # Telegram + Email alerts
 ├── config/
@@ -108,13 +108,13 @@ marketplace-monitor/
 ## API Reference
 
 ```http
-GET  /api/products                    # List all tracked products
+GET  /api/products                    # List tracked products (?marketplace=&limit=&offset=)
 POST /api/products                    # Add product (auto-detects marketplace)
      Body: {"url": "https://..."}
 DELETE /api/products/:id              # Stop tracking
 
 GET  /api/products/:id/history        # Price history (default: 30 days)
-     ?days=7|30|90
+     ?days=30   (1 to 365)
 
 GET  /api/compare?ids=1,2,3           # Compare products side-by-side
 GET  /api/stats                       # Dashboard statistics
@@ -138,7 +138,7 @@ POST /api/scrape/all                  # Scrape all active products
 | Task | Schedule | Description |
 |---|---|---|
 | `scrape_all_active_products` | Every hour at :00 | Queues scrape for all active products |
-| `send_daily_report` | 08:00 WIB | Generates + sends daily Excel report |
+| `send_daily_report` | 08:00 WIB | Generates the daily Excel report file |
 | `cleanup_old_history` | 02:00 WIB | Purges history older than 90 days |
 
 ## Price Alert Setup
@@ -163,6 +163,29 @@ POST /api/scrape/all                  # Scrape all active products
 | `TELEGRAM_BOT_TOKEN` | Telegram bot token | optional |
 | `PROXY_LIST` | Comma-separated proxy URLs | optional |
 
+## Tests
+
+The test suite uses in-memory SQLite and mocked scrapers, so it needs no
+PostgreSQL, Redis, browser download, or network access:
+
+```bash
+pip install -r requirements-dev.txt
+python -m pytest -q
+```
+
+105 tests pass locally on Python 3.12. GitHub Actions
+(`.github/workflows/ci.yml`) runs the same suite on Python 3.11 and 3.12
+plus a compile check over the whole codebase.
+
+## Limitations
+
+Scrapers depend on each marketplace's current page markup and API shape.
+When a site changes its layout or blocks automated access, selectors may
+need updating and scraping can fail; the API reports that as an error
+instead of inventing data. Check each marketplace's terms before scraping
+it, keep request rates modest, and only track pages you are allowed to
+access. Prices are stored as naive UTC timestamps.
+
 ## License
 
-MIT — free to use, modify, and deploy commercially.
+MIT. See [LICENSE](LICENSE).
