@@ -1,5 +1,4 @@
 import asyncio
-import json
 import re
 from typing import Optional
 
@@ -13,7 +12,7 @@ from config.settings import config
 class TokopediaScraper(BaseScraper):
     """
     Tokopedia scraper using Playwright.
-    Tokopedia is heavily JS-rendered — Playwright is required.
+    Tokopedia is heavily JS-rendered - Playwright is required.
     Uses stealth mode to bypass basic bot detection.
     """
 
@@ -125,7 +124,7 @@ class TokopediaScraper(BaseScraper):
             if match:
                 result.product_id_external = match.group(1)
 
-            logger.success(f"[Tokopedia] Scraped: {result.name[:60]} — Rp{result.price:,.0f}")
+            logger.success(f"[Tokopedia] Scraped: {result.name[:60]} - Rp{result.price:,.0f}")
 
         except Exception as e:
             result.error = str(e)
@@ -180,13 +179,6 @@ class TokopediaScraper(BaseScraper):
     def search(self, keyword: str, max_results: int = 20) -> list[ProductData]:
         return asyncio.run(self.search_async(keyword, max_results))
 
-    def _parse_idr(self, text: str) -> float:
-        """Parse Indonesian Rupiah format: Rp1.500.000 -> 1500000.0"""
-        cleaned = re.sub(r'[Rp\s]', '', text).replace('.', '').replace(',', '.')
-        try:
-            return float(cleaned)
-        except ValueError:
-            return 0.0
 
     async def close(self):
         if self._browser:

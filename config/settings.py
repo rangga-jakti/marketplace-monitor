@@ -4,6 +4,32 @@ from dotenv import load_dotenv
 load_dotenv()
 
 
+def _env_int(name: str, default: int) -> int:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = int(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be an integer, got {raw!r}") from None
+    if value <= 0:
+        raise ValueError(f"{name} must be positive, got {value}")
+    return value
+
+
+def _env_float(name: str, default: float) -> float:
+    raw = os.getenv(name)
+    if raw is None or raw.strip() == "":
+        return default
+    try:
+        value = float(raw)
+    except ValueError:
+        raise ValueError(f"{name} must be a number, got {raw!r}") from None
+    if value < 0:
+        raise ValueError(f"{name} must not be negative, got {value}")
+    return value
+
+
 class Config:
     # Database
     DATABASE_URL = os.getenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/marketplace_monitor")
@@ -16,10 +42,10 @@ class Config:
     DEBUG = os.getenv("FLASK_DEBUG", "0") == "1"
     
     # Scraping
-    SCRAPE_INTERVAL_MINUTES = int(os.getenv("SCRAPE_INTERVAL_MINUTES", 60))
-    MAX_RETRIES = int(os.getenv("MAX_RETRIES", 3))
-    REQUEST_TIMEOUT = int(os.getenv("REQUEST_TIMEOUT", 30))
-    CONCURRENT_SCRAPERS = int(os.getenv("CONCURRENT_SCRAPERS", 3))
+    SCRAPE_INTERVAL_MINUTES = _env_int("SCRAPE_INTERVAL_MINUTES", 60)
+    MAX_RETRIES = _env_int("MAX_RETRIES", 3)
+    REQUEST_TIMEOUT = _env_int("REQUEST_TIMEOUT", 30)
+    CONCURRENT_SCRAPERS = _env_int("CONCURRENT_SCRAPERS", 3)
     
     # Proxies
     PROXY_LIST = [p.strip() for p in os.getenv("PROXY_LIST", "").split(",") if p.strip()]
@@ -30,13 +56,13 @@ class Config:
     
     # Email
     SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
-    SMTP_PORT = int(os.getenv("SMTP_PORT", 587))
+    SMTP_PORT = _env_int("SMTP_PORT", 587)
     SMTP_USER = os.getenv("SMTP_USER", "")
     SMTP_PASS = os.getenv("SMTP_PASS", "")
     ALERT_EMAIL = os.getenv("ALERT_EMAIL", "")
     
     # Alerts
-    PRICE_DROP_THRESHOLD = float(os.getenv("PRICE_DROP_THRESHOLD", 5.0))
+    PRICE_DROP_THRESHOLD = _env_float("PRICE_DROP_THRESHOLD", 5.0)
     
     # Celery
     CELERY_BROKER_URL = REDIS_URL

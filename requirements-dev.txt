@@ -1,0 +1,17 @@
+# Test dependencies only. The full runtime stack (Selenium, Celery,
+# PostgreSQL driver, browser downloads) is not needed to run the tests:
+# they use in-memory SQLite and mocked scrapers.
+flask==3.0.2
+flask-cors==4.0.0
+sqlalchemy==2.0.28
+python-dotenv==1.0.1
+requests==2.31.0
+beautifulsoup4==4.12.3
+lxml>=5.1.0
+loguru==0.7.2
+tenacity==8.2.3
+playwright==1.42.0
+pandas>=2.2.1
+openpyxl==3.1.2
+pytest==8.1.1
+pytest-asyncio==0.23.5

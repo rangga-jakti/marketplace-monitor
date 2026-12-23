@@ -1,19 +1,19 @@
-import os
 from datetime import datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
 from openpyxl import Workbook
 from openpyxl.styles import (
-    Font, PatternFill, Alignment, Border, Side, numbers
+    Font, PatternFill, Alignment, Border, Side
 )
-from openpyxl.chart import LineChart, Reference
 from openpyxl.utils import get_column_letter
 from loguru import logger
 
-from models.database import SessionLocal, Product, PriceHistory
+from models.database import SessionLocal, Product, PriceHistory, utcnow_naive
 
-EXPORT_DIR = Path("exports")
+# Anchor exports to this package directory, not the process working
+# directory, so reports land in the same place however the app is started.
+EXPORT_DIR = Path(__file__).resolve().parent
 EXPORT_DIR.mkdir(exist_ok=True)
 
 # Colors
@@ -50,7 +50,7 @@ def export_products_to_excel(
     db = SessionLocal()
     try:
         # Build query
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow_naive() - timedelta(days=max(1, days))
         query = db.query(
             Product.name,
             Product.marketplace,
@@ -77,6 +77,12 @@ def export_products_to_excel(
             logger.warning("No data to export")
             return None
 
+        # Marketplace comes back as an enum; store its plain value so the
+        # sheet shows "tokopedia" instead of "MarketplaceEnum.TOKOPEDIA".
+        rows = [
+            (row[0], getattr(row[1], "value", row[1])) + tuple(row[2:])
+            for row in rows
+        ]
         df = pd.DataFrame(rows, columns=[
             "Product Name", "Marketplace", "URL", "Brand",
             "Price", "Original Price", "Discount %",
@@ -85,7 +91,8 @@ def export_products_to_excel(
 
         # Filename
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
-        filename = filename or f"price_report_{ts}.xlsx"
+        # Basename only: a caller-supplied name must not escape EXPORT_DIR.
+        filename = Path(filename).name if filename else f"price_report_{ts}.xlsx"
         filepath = EXPORT_DIR / filename
 
         wb = Workbook()
@@ -196,7 +203,7 @@ def _write_summary_sheet(ws, df: pd.DataFrame):
 
 
 def _write_analysis_sheet(ws, df: pd.DataFrame):
-    """Top deals — products with highest discounts."""
+    """Top deals - products with highest discounts."""
     ws["A1"] = "Top Deals (Highest Discounts)"
     ws["A1"].font = Font(bold=True, size=14, color=HEADER_COLOR)
 

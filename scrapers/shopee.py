@@ -1,6 +1,4 @@
 import asyncio
-import json
-import re
 from typing import Optional
 
 from loguru import logger
@@ -90,7 +88,7 @@ class ShopeeScraper(BaseScraper):
                 # Fallback: DOM parsing
                 result = await self._parse_dom(page, url)
 
-            logger.success(f"[Shopee] Scraped: {result.name[:60]} — Rp{result.price:,.0f}")
+            logger.success(f"[Shopee] Scraped: {result.name[:60]} - Rp{result.price:,.0f}")
 
         except Exception as e:
             result.error = str(e)
@@ -150,7 +148,7 @@ class ShopeeScraper(BaseScraper):
         return result
 
     async def search_async(self, keyword: str, max_results: int = 20) -> list[ProductData]:
-        """Use Shopee's API directly for search — much faster than scraping."""
+        """Use Shopee's API directly for search - much faster than scraping."""
         import httpx
 
         results = []
@@ -216,12 +214,6 @@ class ShopeeScraper(BaseScraper):
     def search(self, keyword: str, max_results: int = 20) -> list[ProductData]:
         return asyncio.run(self.search_async(keyword, max_results))
 
-    def _parse_idr(self, text: str) -> float:
-        cleaned = re.sub(r'[Rp\s\.]', '', text).replace(',', '.')
-        try:
-            return float(cleaned)
-        except ValueError:
-            return 0.0
 
     async def close(self):
         if self._browser:

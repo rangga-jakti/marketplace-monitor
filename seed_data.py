@@ -6,9 +6,9 @@ Usage:
     python seed_data.py
 """
 import random
-from datetime import datetime, timedelta
+from datetime import timedelta
 from models.database import init_db, SessionLocal, Product, PriceHistory, ScrapeJob
-from models.database import MarketplaceEnum, ScrapeStatusEnum
+from models.database import MarketplaceEnum, ScrapeStatusEnum, utcnow_naive
 
 DEMO_PRODUCTS = [
     {
@@ -82,7 +82,7 @@ def generate_price_history(base_price: float, days: int = 30) -> list[dict]:
     """Simulate realistic price fluctuations over time."""
     history = []
     price = base_price
-    now = datetime.utcnow()
+    now = utcnow_naive()
 
     for day in range(days, 0, -1):
         # Random fluctuation ±5%, occasional bigger drops (promo)
@@ -132,8 +132,8 @@ def seed():
                 brand=p_data["brand"],
                 image_url=p_data["image_url"],
                 is_active=True,
-                created_at=datetime.utcnow(),
-                updated_at=datetime.utcnow(),
+                created_at=utcnow_naive(),
+                updated_at=utcnow_naive(),
             )
             db.add(product)
             db.flush()
@@ -148,7 +148,7 @@ def seed():
         # Seed some scrape jobs
         for i in range(10):
             mkt = random.choice([MarketplaceEnum.TOKOPEDIA, MarketplaceEnum.SHOPEE, MarketplaceEnum.AMAZON])
-            started = datetime.utcnow() - timedelta(hours=i * 2)
+            started = utcnow_naive() - timedelta(hours=i * 2)
             duration = random.uniform(30, 180)
             db.add(ScrapeJob(
                 marketplace=mkt,

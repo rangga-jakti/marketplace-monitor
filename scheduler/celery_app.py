@@ -1,7 +1,5 @@
 from celery import Celery
 from celery.schedules import crontab
-from datetime import datetime, timedelta
-from loguru import logger
 
 from config.settings import config
 

@@ -196,10 +196,10 @@
       <!-- DASHBOARD PAGE -->
       <div id="page-dashboard" class="page active">
         <div class="stat-grid" id="stat-grid">
-          <div class="stat-card"><div class="stat-label">Total Products</div><div class="stat-value" id="stat-total">—</div><div class="stat-sub">being monitored</div></div>
-          <div class="stat-card"><div class="stat-label">Price Records</div><div class="stat-value" id="stat-records">—</div><div class="stat-sub">data points collected</div></div>
-          <div class="stat-card"><div class="stat-label">Tokopedia</div><div class="stat-value" id="stat-toko" style="color:var(--toko)">—</div><div class="stat-sub">products</div></div>
-          <div class="stat-card"><div class="stat-label">Shopee</div><div class="stat-value" id="stat-shopee" style="color:var(--shopee)">—</div><div class="stat-sub">products</div></div>
+          <div class="stat-card"><div class="stat-label">Total Products</div><div class="stat-value" id="stat-total">-</div><div class="stat-sub">being monitored</div></div>
+          <div class="stat-card"><div class="stat-label">Price Records</div><div class="stat-value" id="stat-records">-</div><div class="stat-sub">data points collected</div></div>
+          <div class="stat-card"><div class="stat-label">Tokopedia</div><div class="stat-value" id="stat-toko" style="color:var(--toko)">-</div><div class="stat-sub">products</div></div>
+          <div class="stat-card"><div class="stat-label">Shopee</div><div class="stat-value" id="stat-shopee" style="color:var(--shopee)">-</div><div class="stat-sub">products</div></div>
         </div>
 
         <div class="grid-2">
@@ -305,7 +305,7 @@ function toast(msg, type = 'success') {
 
 // ── Helpers ───────────────────────────────────
 function formatPrice(price, mkt) {
-  if (!price) return '—';
+  if (!price) return '-';
   if (mkt === 'amazon') return '$' + price.toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
   return 'Rp' + price.toLocaleString('id-ID');
 }
@@ -409,8 +409,8 @@ async function loadProducts() {
           </td>
           <td>${badgeMkt(p.marketplace)}</td>
           <td><span class="price">${formatPrice(p.current_price, p.marketplace)}</span></td>
-          <td>${p.discount_percentage > 0 ? `<span class="price-drop">-${p.discount_percentage.toFixed(0)}%</span>` : '—'}</td>
-          <td>${p.rating ? '★ ' + p.rating.toFixed(1) : '—'}</td>
+          <td>${p.discount_percentage > 0 ? `<span class="price-drop">-${p.discount_percentage.toFixed(0)}%</span>` : '-'}</td>
+          <td>${p.rating ? '★ ' + p.rating.toFixed(1) : '-'}</td>
           <td style="color:var(--muted);font-size:12px">${p.last_scraped ? relativeTime(p.last_scraped) : 'Never'}</td>
           <td>
             <button class="btn btn-ghost btn-sm" onclick="scrapeProduct(${p.id})">↻</button>

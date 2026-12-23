@@ -1,17 +1,22 @@
+import math
 import random
+import re
 import time
-import asyncio
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
-from datetime import datetime
+from datetime import datetime, timezone
 from typing import Optional
 
 import requests
 from bs4 import BeautifulSoup
-from loguru import logger
 from tenacity import retry, stop_after_attempt, wait_exponential
 
 from config.settings import config
+
+
+def _utcnow_naive() -> datetime:
+    """Current UTC time as a naive datetime, matching the DB columns."""
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 @dataclass
@@ -33,12 +38,19 @@ class ProductData:
     category: Optional[str] = None
     brand: Optional[str] = None
     product_id_external: Optional[str] = None
-    scraped_at: datetime = field(default_factory=datetime.utcnow)
+    scraped_at: datetime = field(default_factory=_utcnow_naive)
     error: Optional[str] = None
 
     @property
     def is_valid(self) -> bool:
-        return self.price is not None and self.price > 0 and self.name is not None
+        return (
+            isinstance(self.name, str)
+            and bool(self.name.strip())
+            and isinstance(self.price, (int, float))
+            and not isinstance(self.price, bool)
+            and math.isfinite(self.price)
+            and self.price > 0
+        )
 
 
 class BaseScraper(ABC):
@@ -106,31 +118,97 @@ class BaseScraper(ABC):
         pass
 
     def _safe_float(self, value) -> Optional[float]:
-        if value is None:
+        """Parse a number from scraped text, or return None.
+
+        Handles plain decimals ("4.5", "4,5"), Indonesian thousands
+        ("1.500.000", "1.500.000,50"), US thousands ("1,299.99"), and
+        surrounding words ("4.8 out of 5 stars"). A single dot is treated
+        as a decimal point; use _parse_idr for Rupiah prices where a dot
+        is always a thousands separator.
+        """
+        if value is None or isinstance(value, bool):
             return None
+        if isinstance(value, (int, float)):
+            return float(value) if math.isfinite(value) else None
+        match = re.search(r"[-+]?\d[\d.,]*", str(value))
+        if not match:
+            return None
+        s = match.group(0).rstrip(".,")
         try:
-            s = str(value).replace("Rp", "").replace("$", "").strip()
-            # Indonesian format: 1.500.000 or 1.500.000,50
             if "," in s and "." in s:
-                # European/Indonesian: dots = thousands, comma = decimal
-                s = s.replace(".", "").replace(",", ".")
+                # The last separator is the decimal separator.
+                if s.rfind(",") > s.rfind("."):
+                    s = s.replace(".", "").replace(",", ".")
+                else:
+                    s = s.replace(",", "")
             elif "," in s:
-                # Could be thousands separator (1,500) or decimal (1,5)
                 parts = s.split(",")
                 if len(parts) == 2 and len(parts[1]) <= 2:
-                    s = s.replace(",", ".")  # treat as decimal
+                    s = s.replace(",", ".")
                 else:
-                    s = s.replace(",", "")   # treat as thousands
-            # else: plain float like "4.5" — leave as-is
-            return float(s)
-        except (ValueError, AttributeError):
+                    s = s.replace(",", "")
+            elif s.count(".") > 1:
+                # Repeated dots can only be thousands separators.
+                s = s.replace(".", "")
+            result = float(s)
+        except ValueError:
             return None
+        return result if math.isfinite(result) else None
+
+    def _parse_idr(self, text) -> float:
+        """Parse an Indonesian Rupiah price: "Rp1.500.000" -> 1500000.0.
+
+        Dots are thousands separators and a comma is the decimal separator.
+        For a price range the first price is used. Returns 0.0 when no
+        number is present, matching the previous scraper behaviour.
+        """
+        if text is None:
+            return 0.0
+        match = re.search(r"\d[\d.,]*", str(text))
+        if not match:
+            return 0.0
+        s = match.group(0).rstrip(".,").replace(".", "").replace(",", ".")
+        try:
+            return float(s)
+        except ValueError:
+            return 0.0
 
     def _safe_int(self, value) -> Optional[int]:
-        if value is None:
+        """Parse a count from scraped text, or return None.
+
+        Handles "1,234 ratings", "1.234 terjual", "500+", and the compact
+        suffixes used by Indonesian marketplaces: "10rb+", "1,5 rb",
+        "1.5k", "2jt".
+        """
+        if value is None or isinstance(value, bool):
             return None
+        if isinstance(value, (int, float)):
+            return int(value) if math.isfinite(value) else None
+        match = re.search(
+            r"(\d[\d.,]*)\s*(ribu|rb|juta|jt|k)?\b",
+            str(value).lower(),
+        )
+        if not match:
+            return None
+        token = match.group(1).rstrip(".,")
+        suffix = match.group(2)
+        multiplier = {"ribu": 1_000, "rb": 1_000, "k": 1_000,
+                      "juta": 1_000_000, "jt": 1_000_000}.get(suffix, 1)
         try:
-            cleaned = str(value).replace(",", "").replace(".", "").replace("+", "").replace("k", "000").strip()
-            return int(cleaned)
-        except (ValueError, AttributeError):
+            if multiplier > 1:
+                # With a suffix the separator is decimal: "1,5 rb" is 1500.
+                number = float(token.replace(".", "").replace(",", ".")
+                               if token.count(".") > 1 or
+                               ("," in token and "." in token)
+                               else token.replace(",", "."))
+            elif re.fullmatch(r"\d{1,3}([.,]\d{3})+", token):
+                # Grouped thousands without a suffix: "1.234" is 1234.
+                number = float(re.sub(r"[.,]", "", token))
+            else:
+                parsed = self._safe_float(token)
+                if parsed is None:
+                    return None
+                number = parsed
+        except ValueError:
             return None
+        return int(round(number * multiplier))

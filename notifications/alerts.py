@@ -30,7 +30,7 @@ def send_price_alert(
     threshold_str = _format_price(threshold, marketplace)
 
     message = (
-        f"🔔 *Price Alert — {marketplace.title()}*\n\n"
+        f"🔔 *Price Alert - {marketplace.title()}*\n\n"
         f"📦 {product_name[:100]}\n\n"
         f"💰 Current Price: *{price_str}*\n"
         f"🎯 Your Target: {threshold_str}\n\n"
@@ -43,7 +43,7 @@ def send_price_alert(
 
     if config.SMTP_USER and config.ALERT_EMAIL:
         _send_email(
-            subject=f"[Price Drop] {product_name[:60]} — {price_str}",
+            subject=f"[Price Drop] {product_name[:60]} - {price_str}",
             body=message.replace("*", "").replace("_", "")
         )
 
@@ -59,7 +59,7 @@ def _send_telegram(message: str):
         }
         resp = httpx.post(url, json=payload, timeout=10)
         resp.raise_for_status()
-        logger.success(f"Telegram alert sent")
+        logger.success("Telegram alert sent")
     except Exception as e:
         logger.error(f"Telegram alert failed: {e}")
 
