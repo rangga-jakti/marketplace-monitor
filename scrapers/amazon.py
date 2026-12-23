@@ -1,8 +1,5 @@
 import re
-import time
 import random
-from typing import Optional
-
 import requests
 from bs4 import BeautifulSoup
 from loguru import logger
@@ -22,7 +19,7 @@ class AmazonScraper(BaseScraper):
     BASE_URL = "https://www.amazon.com"
     SEARCH_URL = "https://www.amazon.com/s?k={keyword}&page={page}"
 
-    # Amazon-specific headers — crucial for avoiding 503 blocks
+    # Amazon-specific headers - crucial for avoiding 503 blocks
     AMAZON_HEADERS = {
         "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,image/apng,*/*;q=0.8",
         "Accept-Encoding": "gzip, deflate, br",
@@ -63,7 +60,7 @@ class AmazonScraper(BaseScraper):
             if name_el:
                 result.name = name_el.get_text(strip=True)
 
-            # Current price — Amazon has multiple price element patterns
+            # Current price - Amazon has multiple price element patterns
             price_selectors = [
                 ("span", {"class": "a-price-whole"}),
                 ("span", {"id": "priceblock_ourprice"}),
@@ -135,7 +132,7 @@ class AmazonScraper(BaseScraper):
             if brand_el:
                 result.brand = brand_el.get_text(strip=True).replace("Brand: ", "").replace("Visit the ", "").replace(" Store", "")
 
-            logger.success(f"[Amazon] Scraped: {result.name[:60]} — ${result.price:.2f}")
+            logger.success(f"[Amazon] Scraped: {result.name[:60]} - ${result.price:.2f}")
 
         except requests.HTTPError as e:
             result.error = f"HTTP {e.response.status_code}"

@@ -1,5 +1,5 @@
 """
-Selenium-based scraper — included as an alternative driver.
+Selenium-based scraper - included as an alternative driver.
 
 Use when:
   - Client environment has Selenium already set up
@@ -58,7 +58,7 @@ def _build_driver(headless: bool = True) -> webdriver.Chrome:
 
 class SeleniumTokopediaScraper(BaseScraper):
     """
-    Tokopedia scraper using Selenium — use as alternative to Playwright.
+    Tokopedia scraper using Selenium - use as alternative to Playwright.
     Identical output format (ProductData), drop-in compatible.
     """
     marketplace_name = "tokopedia"
@@ -128,18 +128,11 @@ class SeleniumTokopediaScraper(BaseScraper):
         return result
 
     def search(self, keyword: str, max_results: int = 20) -> list[ProductData]:
-        """Basic search — delegates to existing Tokopedia search logic."""
+        """Basic search - delegates to existing Tokopedia search logic."""
         from scrapers.tokopedia import TokopediaScraper
         playwright_scraper = TokopediaScraper()
         return playwright_scraper.search(keyword, max_results)
 
-    def _parse_idr(self, text: str) -> float:
-        import re
-        cleaned = re.sub(r'[Rp\s]', '', text).replace('.', '').replace(',', '.')
-        try:
-            return float(cleaned)
-        except ValueError:
-            return 0.0
 
     def quit(self):
         if self._driver:
