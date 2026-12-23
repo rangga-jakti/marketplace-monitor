@@ -21,9 +21,10 @@ if alembic_config.config_file_name is not None:
     fileConfig(alembic_config.config_file_name)
 
 # Override sqlalchemy.url from environment variable
+# Percent signs must be escaped for ConfigParser interpolation.
 alembic_config.set_main_option(
     "sqlalchemy.url",
-    os.getenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/marketplace_monitor")
+    os.getenv("DATABASE_URL", "postgresql://user:pass@localhost:5432/marketplace_monitor").replace("%", "%%")
 )
 
 target_metadata = Base.metadata
@@ -46,7 +47,7 @@ def run_migrations_offline() -> None:
     script output.
 
     """
-    url = config.get_main_option("sqlalchemy.url")
+    url = alembic_config.get_main_option("sqlalchemy.url")
     context.configure(
         url=url,
         target_metadata=target_metadata,
