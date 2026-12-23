@@ -1,9 +1,9 @@
-from datetime import datetime, timedelta
+from datetime import timedelta
 from loguru import logger
 
 from scheduler.celery_app import celery_app
 from models.database import SessionLocal, Product, PriceHistory, ScrapeJob, PriceAlert
-from models.database import MarketplaceEnum, ScrapeStatusEnum
+from models.database import MarketplaceEnum, ScrapeStatusEnum, utcnow_naive
 from scrapers import get_scraper
 from notifications.alerts import send_price_alert
 from exports.excel_export import generate_daily_report
@@ -16,7 +16,7 @@ def scrape_product(self, product_id: int):
     job = ScrapeJob(
         marketplace=MarketplaceEnum.TOKOPEDIA,  # Will be updated
         status=ScrapeStatusEnum.RUNNING,
-        started_at=datetime.utcnow()
+        started_at=utcnow_naive()
     )
 
     try:
@@ -49,7 +49,7 @@ def scrape_product(self, product_id: int):
                 sold_count=data.sold_count,
                 seller_name=data.seller_name,
                 seller_location=data.seller_location,
-                scraped_at=datetime.utcnow()
+                scraped_at=utcnow_naive()
             )
             db.add(history)
 
@@ -58,7 +58,7 @@ def scrape_product(self, product_id: int):
                 product.name = data.name
             if data.image_url:
                 product.image_url = data.image_url
-            product.updated_at = datetime.utcnow()
+            product.updated_at = utcnow_naive()
             db.commit()
 
             # Check alerts
@@ -77,7 +77,7 @@ def scrape_product(self, product_id: int):
         raise self.retry(exc=e)
 
     finally:
-        job.finished_at = datetime.utcnow()
+        job.finished_at = utcnow_naive()
         if job.started_at:
             job.duration_seconds = (job.finished_at - job.started_at).total_seconds()
         db.commit()
@@ -89,8 +89,12 @@ def scrape_all_active_products():
     """Trigger scraping for all active products."""
     db = SessionLocal()
     try:
-        products = db.query(Product).filter(Product.is_active == True).all()
-        product_ids = [p.id for p in products]
+        product_ids = [
+            row[0]
+            for row in db.query(Product.id)
+            .filter(Product.is_active.is_(True))
+            .all()
+        ]
         logger.info(f"Queuing {len(product_ids)} products for scraping")
 
         for pid in product_ids:
@@ -108,28 +112,35 @@ def check_price_alerts(product_id: int, current_price: float):
     try:
         alerts = db.query(PriceAlert).filter(
             PriceAlert.product_id == product_id,
-            PriceAlert.is_active == True
+            PriceAlert.is_active.is_(True)
         ).all()
+        if not alerts:
+            return
 
+        product = db.get(Product, product_id)
+        # Previous price is the same for every alert on this product, so
+        # fetch it once instead of once per percentage alert.
+        previous = None
+        if any(alert.alert_type == "price_drop_percent" for alert in alerts):
+            previous = db.query(PriceHistory).filter(
+                PriceHistory.product_id == product_id
+            ).order_by(
+                PriceHistory.scraped_at.desc(), PriceHistory.id.desc()
+            ).offset(1).first()
+
+        triggered = False
         for alert in alerts:
+            if alert.threshold_value is None:
+                continue
             should_trigger = False
-
             if alert.alert_type == "price_drop":
-                # Trigger if price dropped below threshold
                 should_trigger = current_price <= alert.threshold_value
-
             elif alert.alert_type == "price_drop_percent":
-                # Get previous price
-                prev = db.query(PriceHistory).filter(
-                    PriceHistory.product_id == product_id
-                ).order_by(PriceHistory.scraped_at.desc()).offset(1).first()
-
-                if prev and prev.price > 0:
-                    drop_pct = ((prev.price - current_price) / prev.price) * 100
+                if previous and previous.price and previous.price > 0:
+                    drop_pct = ((previous.price - current_price) / previous.price) * 100
                     should_trigger = drop_pct >= alert.threshold_value
 
             if should_trigger:
-                product = db.query(Product).get(product_id)
                 send_price_alert.delay(
                     product_name=product.name if product else f"Product #{product_id}",
                     marketplace=product.marketplace.value if product else "unknown",
@@ -138,9 +149,10 @@ def check_price_alerts(product_id: int, current_price: float):
                     product_url=product.url if product else "",
                     alert_type=alert.alert_type
                 )
-                alert.last_triggered = datetime.utcnow()
-                db.commit()
-
+                alert.last_triggered = utcnow_naive()
+                triggered = True
+        if triggered:
+            db.commit()
     finally:
         db.close()
 
@@ -161,7 +173,7 @@ def cleanup_old_history(days: int = 90):
     """Remove price history older than N days."""
     db = SessionLocal()
     try:
-        cutoff = datetime.utcnow() - timedelta(days=days)
+        cutoff = utcnow_naive() - timedelta(days=max(1, days))
         deleted = db.query(PriceHistory).filter(
             PriceHistory.scraped_at < cutoff
         ).delete()
